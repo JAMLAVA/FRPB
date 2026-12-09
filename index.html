@@ -82,6 +82,18 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:.8rem/1.55 var(--mo
 <div class="wrap">
 <main>
   <section class="panel">
+    <h2>Precedent file</h2>
+    <p class="hint" style="margin:0 0 10px">Start here. Drop in the previous report and the page fills in the project, report number and attendees for you.</p>
+    <div class="drop" id="precdrop" tabindex="0" role="button" aria-label="Choose precedent file">
+      <strong>Drop the precedent file here, or click to choose</strong>
+      <span class="hint">The previous report Claude should copy for format and style.</span>
+      <input type="file" id="precf" hidden>
+    </div>
+    <div class="status" id="precname">No file chosen.</div>
+    <div class="status" id="precinfo"></div>
+  </section>
+
+  <section class="panel">
     <h2>Job</h2>
     <div class="grid">
       <div class="field"><label for="job">Project</label><select id="job"></select></div>
@@ -144,16 +156,6 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:.8rem/1.55 var(--mo
     </div>
   </section>
 
-  <section class="panel">
-    <h2>Precedent file</h2>
-    <div class="drop" id="precdrop" tabindex="0" role="button" aria-label="Choose precedent file">
-      <strong>Drop the precedent file here, or click to choose</strong>
-      <span class="hint">The previous report Claude should copy for format and style.</span>
-      <input type="file" id="precf" hidden>
-    </div>
-    <div class="status" id="precname">No file chosen.</div>
-    <div class="status" id="precinfo"></div>
-  </section>
 
   <section class="panel">
     <h2>Notes</h2>
@@ -358,7 +360,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
     $('job').value='__new__';$('newjob').hidden=false;
     $('njname').value=d.name||'';$('njnum').value=d.number||'';$('njair').value=d.code||'';$('njlast').value=d.last||'';
-    pendingDet=d;info.textContent=found+' Check the new project details above and press Save project.';
+    pendingDet=d;info.textContent=found+' Check the new project details below and press Save project.';
   }
   function setPrec(f){precFile=f;precName=f.name;showPrec();changed();
     $('precinfo').className='status';$('precinfo').textContent='';
