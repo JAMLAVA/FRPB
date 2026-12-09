@@ -11,7 +11,7 @@ A single-file, offline web page that builds a ready-to-paste prompt for Claude t
 
 The page starts blank. Pick **+ Add new project** in the Project dropdown and enter the project name, project code or number, and a short airport-style code (used in photo names). Projects, rosters and last report numbers are remembered in your browser, and the next report number is suggested from the last one you copied.
 
-The **Precedent file** is required: choose the previous report Claude should copy, and attach the same file in the chat.
+Drop the **Precedent file** (the previous report Claude should copy). If it is a Word report from this house format, the page reads the project name, airport code, last report number and the attendee list straight from it, in your browser, so a new project is nearly filled in for you. Nothing is uploaded anywhere.
 
 Drop the photo zip and the precedent file in, add your notes (type or dictate), and press **Prepare package (zip)**. You get one zip with the brief, the precedent file and the renamed photos. Drop it into Claude and answer its follow-up questions. Claude lists anything it derived only from the photos and asks which items to write into the report.
 

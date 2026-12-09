@@ -152,6 +152,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:.8rem/1.55 var(--mo
       <input type="file" id="precf" hidden>
     </div>
     <div class="status" id="precname">No file chosen.</div>
+    <div class="status" id="precinfo"></div>
   </section>
 
   <section class="panel">
@@ -294,11 +295,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if($('job').value==='__new__'){$('newjob').hidden=false;$('njname').focus();return}
     $('newjob').hidden=true;numAuto=true;people=[];suggestNum();drawPeople();changed();
   };
-  $('njcancel').onclick=function(){$('newjob').hidden=true;$('job').value='';$('njmsg').textContent='';suggestNum();drawPeople();changed()};
+  $('njcancel').onclick=function(){pendingDet=null;$('newjob').hidden=true;$('job').value='';$('njmsg').textContent='';suggestNum();drawPeople();changed()};
   $('njsave').onclick=function(){
     var n=$('njname').value.trim(),c=$('njair').value.trim().toUpperCase(),m=$('njmsg');
     if(!n||!c){m.textContent='Enter the project name and the airport code.';return}
     var j={id:'j'+Date.now(),name:n,number:$('njnum').value.trim(),code:c,last:parseInt($('njlast').value,10)||0,roster:[],lastAtt:[]};
+    if(pendingDet){j.roster=pendingDet.names.slice();j.lastAtt=pendingDet.checked.slice();pendingDet=null}
     JOBS.push(j);saveJobs();renderJobs();$('job').value=j.id;
     ['njname','njnum','njair','njlast'].forEach(function(i){$(i).value=''});m.textContent='';$('newjob').hidden=true;
     numAuto=true;people=[];suggestNum();drawPeople();changed();
@@ -312,7 +314,55 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   ['dragleave','drop'].forEach(function(ev){pd.addEventListener(ev,function(e){e.preventDefault();pd.classList.remove('over')})});
   pd.addEventListener('drop',function(e){var f=e.dataTransfer.files[0];if(f)setPrec(f)});
   $('precf').onchange=function(){var f=$('precf').files[0];if(f)setPrec(f)};
-  function setPrec(f){precFile=f;precName=f.name;showPrec();changed()}
+  var pendingDet=null;
+  function parsePrecedent(file){
+    return JSZip.loadAsync(file).then(function(z){var f=z.file('word/document.xml');if(!f)throw new Error('no document');return f.async('string')}).then(function(xml){
+      var W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      var doc=new DOMParser().parseFromString(xml,'application/xml');
+      function txt(el){var out='',ts=el.getElementsByTagNameNS(W,'t');for(var i=0;i<ts.length;i++)out+=ts[i].textContent;return out.replace(/\s+/g,' ').trim()}
+      var paras=[].slice.call(doc.getElementsByTagNameNS(W,'p')).map(txt).filter(Boolean);
+      var vals={};
+      [].slice.call(doc.getElementsByTagNameNS(W,'tr')).forEach(function(tr){
+        var cells=[].slice.call(tr.childNodes).filter(function(n){return n.localName==='tc'}).map(txt);
+        cells.forEach(function(c,i){var k=c.toUpperCase();if(/^(PROJECT|PROJECT NO\.?|JOB NO\.?|REPORT NO\.?|ADDRESS|DATE\/TIME|WEATHER|REPORT BY)$/.test(k)&&cells[i+1]!=null&&vals[k]==null)vals[k.replace(/\.$/,'')]=cells[i+1]})});
+      var proj=vals['PROJECT']||'',code='',name=proj,m;
+      if(proj.indexOf('|')>=0){code=proj.split('|')[0].trim();name=proj.split('|').slice(1).join('|').trim()}
+      else if((m=proj.match(/\(([A-Za-z0-9]{2,8})\)\s*$/))){code=m[1];name=proj.replace(m[0],'').trim()}
+      var number=vals['PROJECT NO']||vals['JOB NO']||'';
+      if(!number){var hm=(proj+' '+paras.slice(0,40).join(' ')).match(/Project\s*#?\s*([0-9]{3,6}[a-z]?)\b/i)||proj.match(/#\s*([0-9]{3,6}[a-z]?)/);if(hm)number=hm[1]}
+      var photoCode='';for(var i=0;i<paras.length;i++){var pm=paras[i].match(/^\d{2}_\d{4}\s+(.+?)\s+Site Photo/);if(pm){photoCode=pm[1];break}}
+      var names=[],checked=[];
+      paras.forEach(function(t){var am=t.match(/^([\u2610\u2612\u2611\u2713])\s*(.+)$/);if(!am)return;
+        var n=am[2].replace(/\s*\([A-Za-z]{1,4}\)\s*$/,'').trim();if(!n)return;
+        if(names.indexOf(n)<0)names.push(n);if(am[1]!=='\u2610'&&checked.indexOf(n)<0)checked.push(n)});
+      return {name:name,number:number,code:photoCode||code,last:parseInt(vals['REPORT NO'],10)||0,names:names,checked:checked};
+    });
+  }
+  function findJob(d){
+    var nm=(d.name||'').toLowerCase(),cd=(d.code||'').toLowerCase();
+    for(var i=0;i<JOBS.length;i++){var j=JOBS[i];if((nm&&j.name.toLowerCase()===nm)||(cd&&j.code.toLowerCase()===cd))return j}
+    return null;
+  }
+  function applyDetected(d){
+    var info=$('precinfo');info.className='status ok';
+    var found=(d.name||d.code)?('Read from the file: '+(d.name||d.code)+(d.last?', report '+d.last:'')+', '+d.names.length+' people listed.'):'';
+    if(!found){info.className='status';info.textContent='';return}
+    info.textContent=found;
+    var j=findJob(d),cur=job();
+    if(cur&&(!j||j.id!==cur.id)){info.className='status';info.textContent=found+' It looks like a different project from the one selected, so nothing was filled in.';return}
+    if(j){
+      d.names.forEach(function(n){if(j.roster.indexOf(n)<0)j.roster.push(n)});
+      if(d.last>j.last)j.last=d.last;
+      if(!j.lastAtt.length&&d.checked.length)j.lastAtt=d.checked.slice();
+      saveJobs();renderJobs();$('job').value=j.id;$('newjob').hidden=true;numAuto=true;people=[];suggestNum();drawPeople();changed();return;
+    }
+    $('job').value='__new__';$('newjob').hidden=false;
+    $('njname').value=d.name||'';$('njnum').value=d.number||'';$('njair').value=d.code||'';$('njlast').value=d.last||'';
+    pendingDet=d;info.textContent=found+' Check the new project details above and press Save project.';
+  }
+  function setPrec(f){precFile=f;precName=f.name;showPrec();changed();
+    $('precinfo').className='status';$('precinfo').textContent='';
+    if(/\.docx$/i.test(f.name)&&window.JSZip){$('precinfo').textContent='Reading project details from the file ...';parsePrecedent(f).then(applyDetected).catch(function(){$('precinfo').textContent=''})}}
   function showPrec(){$('precname').textContent=precName?(precName+(precFile?'':' (choose the file again to include it in the package)')):'No file chosen.';$('precname').className='status'+(precName&&precFile?' ok':'')}
   $('num').addEventListener('input',function(){numAuto=false});
 
