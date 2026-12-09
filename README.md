@@ -9,4 +9,8 @@ A single-file, offline web page that builds a ready-to-paste prompt for Claude t
 
 ## Make it yours
 
-The jobs, rosters and report numbers are in the `JOBS` list near the top of the script in `index.html`. Replace the example projects and people with your own. The standing rules sent with every prompt are editable on the page.
+The page starts blank. Pick **+ Add new project** in the Project dropdown and enter the project name, project code or number, and a short airport-style code (used in photo names). Projects, rosters and last report numbers are remembered in your browser, and the next report number is suggested from the last one you copied.
+
+The **Precedent file** is required: choose the previous report Claude should copy, and attach the same file in the chat.
+
+Open **Settings** to edit the standing rules that are sent with every prompt.
