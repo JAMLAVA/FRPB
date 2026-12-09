@@ -66,7 +66,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:.8rem/1.55 var(--mo
 </header>
 <section class="panel" id="setpanel" hidden style="max-width:1180px;margin:0 auto 16px;padding:14px 16px">
   <h2>Settings: standing rules</h2>
-  <label for="rules">Sent with every prompt</label>
+  <div class="field" style="max-width:320px"><label for="firm">Firm name</label><input type="text" id="firm"></div>
+  <label for="rules">Standing rules sent with every prompt. {FIRM} is replaced by the firm name.</label>
   <textarea id="rules" style="min-height:220px"></textarea>
   <div class="row" style="margin-top:8px"><button class="btn" id="rulesreset" type="button">Reset to default</button></div>
   <p class="hint">Edit these to suit your firm or style. Saved in this browser.</p>
@@ -145,12 +146,12 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:.8rem/1.55 var(--mo
 
   <section class="panel">
     <h2>Precedent file (required)</h2>
-    <div class="row" style="align-items:center;flex-wrap:wrap">
-      <button class="btn" id="precbtn" type="button">Choose file</button>
-      <span id="precname" class="hint" style="margin:0">No file chosen.</span>
+    <div class="drop" id="precdrop" tabindex="0" role="button" aria-label="Choose precedent file">
+      <strong>Drop the precedent file here, or click to choose</strong>
+      <span class="hint">The previous report Claude should copy for format and style.</span>
       <input type="file" id="precf" hidden>
     </div>
-    <p class="hint">The report Claude should copy for format and style. Attach the same file in the chat.</p>
+    <div class="status" id="precname">No file chosen.</div>
   </section>
 
   <section class="panel">
@@ -167,7 +168,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:.8rem/1.55 var(--mo
   <section class="panel">
     <h2>Brief for the chat</h2>
     <pre id="out" aria-live="polite"></pre>
-    <div class="row" style="margin-top:12px"><button class="btn primary" id="copy" type="button">Copy brief</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" id="pack" type="button">Prepare package (zip)</button><button class="btn" id="copy" type="button">Copy brief only</button></div>
     <div class="toast" id="toast"></div>
   </section>
 </aside>
@@ -190,19 +191,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 (function(){
   var $=function(id){return document.getElementById(id)};
   var KEY='frpb-draft-v3',JKEY='frpb-jobs-v3';
+  var SEED_JOBS=[];
+  var DEFAULT_BY='';
   var JOBS=[];
   var people=[],photoCount=0,numAuto=true,precName='';
-  var fields=['job','num','date','weather','by','notes','rules'];
-  var DEFAULT_RULES="Photos: never match photos to comments on your own. Put \"(Photo ?)\" after a comment that may have a photo, only for visual items. If I give photo notes, use them only to match photos to comments already in my notes; never create new items from photo notes. Photos with no matching comment are not referenced.\nAction items: bold italic. Phrase as \"FIRM to ...\"; \"FIRM (XX) to ...\" when I name a person; plain \"FIRM\" when I name no one. Where my notes name no owner, do not invent one.\nContent: short Status lines, no history or blame, merge related notes, past tense for completed conditions, literal technical wording, specific actions. Do not carry anything over from the previous report unless I say so. If notes come from two sources, do not repeat information.\nAsk me about anything unclear, including which building or area a note belongs to, instead of guessing.\nPhotos: orientation-correct them, number them in zip order after any I drop, and name them \"26_MMDD <Project> Site Photo (N)\".\nLayout: copy the exact house format of the attached previous report. Footer \"Page X of Y\" right-aligned on one line. Observations table starts on page 1 and may split across pages. Photo grid is 2 columns, 6 photos per page, with captions. Validate the file and check the page count before delivering.";
+  var fields=['job','num','date','weather','by','notes','rules','firm'];
+  var DEFAULT_RULES="Photos: never match photos to comments on your own. Put \"(Photo ?)\" after a comment that may have a photo, only for visual items. If I give photo notes, use them only to match photos to comments already in my notes. Anything you derive only from the photos or my photo notes, with no matching comment in my notes, stays out of the report until I choose it: list those items and ask me which ones to write in.\nAction items: bold italic. Phrase as \"{FIRM} to ...\"; \"{FIRM} (initials) to ...\" when I name a person; plain \"{FIRM}\" when I name no one. Where my notes name no owner, do not invent one.\nContent: short Status lines, no history or blame, merge related notes, past tense for completed conditions, literal technical wording, specific actions. Do not carry anything over from the previous report unless I say so. If notes come from two sources, do not repeat information.\nAsk me about anything unclear, including which building or area a note belongs to, instead of guessing.\nPhotos: they are already numbered and named in the package. Orientation-correct them in the report and use those numbers.\nLayout: copy the exact house format of the precedent file. Footer \"Page X of Y\" right-aligned on one line. Observations table starts on page 1 and may split across pages. Photo grid is 2 columns, 6 photos per page, with captions. Validate the file and check the page count before delivering.";
 
   function ls(op,k,v){try{return op==='get'?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}}
   function job(){for(var i=0;i<JOBS.length;i++)if(JOBS[i].id===$('job').value)return JOBS[i];return null}
   function jb(){return job()||{id:'',name:'',number:'',code:'',last:0,roster:[],lastAtt:[]}}
   function roster(j){return j.roster}
-  function loadJobs(){try{JOBS=JSON.parse(ls('get',JKEY))||[]}catch(e){JOBS=[]}}
+  function loadJobs(){try{JOBS=JSON.parse(ls('get',JKEY))||[]}catch(e){JOBS=[]}if(!JOBS.length&&SEED_JOBS.length)JOBS=JSON.parse(JSON.stringify(SEED_JOBS))}
   function saveJobs(){ls('set',JKEY,JSON.stringify(JOBS))}
-  function save(){var d={people:people,numAuto:numAuto,precName:precName};fields.forEach(function(f){d[f]=$(f).value});ls('set',KEY,JSON.stringify(d))}
-  function load(){var s=ls('get',KEY);if(!s)return;try{var d=JSON.parse(s);fields.forEach(function(f){if(d[f]!=null&&f!=='job')$(f).value=d[f]});if(d.job)$('job').value=d.job;people=d.people||[];numAuto=d.numAuto!==false;precName=d.precName||''}catch(e){}}
+  function save(){var d={people:people,numAuto:numAuto,precName:precName,rv:2};fields.forEach(function(f){d[f]=$(f).value});ls('set',KEY,JSON.stringify(d))}
+  function load(){var s=ls('get',KEY);if(!s)return;try{var d=JSON.parse(s);if(d.rv!==2){d.rules=null}fields.forEach(function(f){if(d[f]!=null&&f!=='job')$(f).value=d[f]});if(d.job)$('job').value=d.job;people=d.people||[];numAuto=d.numAuto!==false;precName=d.precName||''}catch(e){}}
 
   function fmtDate(v){if(!v)return '';var p=v.split('-');return p[1]+'/'+p[2]+'/'+p[0]}
   function prefix(v){if(!v)return 'MMDD';var p=v.split('-');return p[0].slice(2)+'_'+p[1]+p[2]}
@@ -224,9 +227,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   var wz=null,wn=[],wnotes=[],wcur=0,wurls={},dict=null,listening=false,pend=null,lastW=[],consumed=0;
   function photoNotes(){var L=[];wnotes.forEach(function(t,i){t=(t||'').trim().replace(/\s+/g,' ');if(t)L.push('Photo '+(i+1)+': '+t)});return L.join('\n')}
 
-  function brief(){
+  function brief(pkg){
     var v=function(f){return $(f).value.trim()},j=jb(),L=[];
-    L.push('Need a new field report.','');
+    L.push(pkg?'Need a new field report. Everything for it is in this zip: this brief, the precedent file and the photos. Read this brief first.':'Need a new field report.','');
     L.push('Project: '+(job()?jobTitle(j):'[choose a project]'));
     L.push('Report number: '+(v('num')||'[report number]'));
     L.push('Date: '+(fmtDate(v('date'))||'[date]'));
@@ -235,18 +238,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     L.push('Attendees:');
     if(people.length)people.forEach(function(p){L.push('- '+p)});else L.push('- [none listed]');
     L.push('');
-    L.push('Precedent file: '+(precName||'[choose the precedent file]')+' (attached; copy its exact format and follow its content style).');
+    L.push('Precedent file: '+(precName||'[choose the precedent file]')+(pkg?' (in the "precedent" folder of this zip; ':' (attached; ')+'copy its exact format and follow its content style).');
     L.push('Deliver a finished Word (.docx) field report.');
-    L.push('Photos: '+(photoCount?photoCount+' photos in the attached zip. Rename to "'+prefix(v('date'))+' '+(j.code||'CODE')+' Site Photo (N)".':'[zip attached; name them with the standard scheme]'));
+    L.push(pkg?'Photos: '+(photoCount?photoCount+' photos in the "photos" folder of this zip, already named "'+prefix(v('date'))+' '+(j.code||'CODE')+' Site Photo (N)". My photo notes use those numbers.':'none.'):'Photos: '+(photoCount?photoCount+' photos in the attached zip. Rename to "'+prefix(v('date'))+' '+(j.code||'CODE')+' Site Photo (N)".':'[zip attached; name them with the standard scheme]'));
     L.push('');
     L.push('Rules for this report:');
     var pn=photoNotes();
-    if(pn)L.push('- Use my photo notes only to match photos to comments already in my notes or the report, never to create new items. Photos with no matching comment are simply not referenced. Any other comment that may have a photo gets "(Photo ?)" after it.');
+    if(pn)L.push('- Use my photo notes only to match photos to comments already in my notes. Photos with no matching comment are simply not referenced. Any other comment that may have a photo gets "(Photo ?)" after it.');
     else L.push('- Do not match photos to comments. Put "(Photo ?)" after any comment that may have a photo, so I can fill it in.');
+    L.push('- Before you write the report, list every item you derived only from the photos or my photo notes (anything with no matching comment in my notes), each with its photo number, and ask me which ones to write into the report. Write only the ones I choose.');
     L.push('- Ask me about anything unclear instead of guessing.');
     if($('simp')&&$('simp').checked)L.push('- Simplify my notes into short, plain report lines: drop filler, repeats and side comments, but keep every fact, name, number and action. Do not add anything I did not say.');
     L.push('');
-    if(v('rules')){L.push('Standing rules:');L.push(v('rules'));L.push('')}
+    if(v('rules')){L.push('Standing rules:');L.push(v('rules').replace(/\{FIRM\}/g,v('firm')||'UNION'));L.push('')}
     L.push('My notes:');L.push(v('notes')||'[notes]');
     if(pn){L.push('','My photo notes (photo numbers = order in the zip):');L.push(pn)}
     return L.join('\n');
@@ -299,10 +303,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     numAuto=true;people=[];suggestNum();drawPeople();changed();
   };
   $('setbtn').onclick=function(){var p=$('setpanel');p.hidden=!p.hidden;if(!p.hidden)$('rules').focus()};
-  $('rulesreset').onclick=function(){$('rules').value=DEFAULT_RULES;changed()};
-  $('precbtn').onclick=function(){$('precf').click()};
-  $('precf').onchange=function(){var f=$('precf').files[0];if(f){precName=f.name;showPrec();changed()}};
-  function showPrec(){$('precname').textContent=precName||'No file chosen.';$('precname').style.color=precName?'var(--fg)':''}
+  $('rulesreset').onclick=function(){$('rules').value=DEFAULT_RULES;$('firm').value='UNION';changed()};
+  var precFile=null,pd=$('precdrop');
+  pd.onclick=function(){$('precf').click()};
+  pd.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();$('precf').click()}});
+  ['dragover','dragenter'].forEach(function(ev){pd.addEventListener(ev,function(e){e.preventDefault();pd.classList.add('over')})});
+  ['dragleave','drop'].forEach(function(ev){pd.addEventListener(ev,function(e){e.preventDefault();pd.classList.remove('over')})});
+  pd.addEventListener('drop',function(e){var f=e.dataTransfer.files[0];if(f)setPrec(f)});
+  $('precf').onchange=function(){var f=$('precf').files[0];if(f)setPrec(f)};
+  function setPrec(f){precFile=f;precName=f.name;showPrec();changed()}
+  function showPrec(){$('precname').textContent=precName?(precName+(precFile?'':' (choose the file again to include it in the package)')):'No file chosen.';$('precname').className='status'+(precName&&precFile?' ok':'')}
   $('num').addEventListener('input',function(){numAuto=false});
 
   // zip
@@ -483,24 +493,47 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   };
   $('simp').addEventListener('change',changed);
   fields.forEach(function(f){$(f).addEventListener('input',changed)});
+  function rememberRun(){var j=job(),n=parseInt($('num').value,10);if(j){if(n>0)j.last=n;if(people.length)j.lastAtt=people.slice();saveJobs()}}
+  function saveBlob(name,blob){
+    function anchor(){var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}
+    if(window.claude&&claude.use){return claude.use('downloads').then(function(d){if(d)return d.save({filename:name,data:blob});anchor()}).catch(function(){anchor()})}
+    anchor();return Promise.resolve();
+  }
+  $('pack').onclick=function(){
+    var msg=$('toast');msg.style.color='var(--warn)';
+    var miss=[];if(!job())miss.push('a project');if(!precName)miss.push('the precedent file');
+    if(miss.length){msg.textContent='Choose '+miss.join(' and ')+' first.';return}
+    if(!precFile){msg.textContent='Choose the precedent file again so it can go in the package.';return}
+    if(!window.JSZip){msg.textContent='The zip builder did not load.';return}
+    msg.style.color='';msg.textContent='Building the package ...';$('pack').disabled=true;
+    var j=job(),code=j.code||'CODE',pre=prefix($('date').value),out=new JSZip();
+    out.file('00 BRIEF - read first.txt',brief(true));
+    out.file('precedent/'+precName,precFile);
+    wn.forEach(function(name,i){var m=name.match(/\.(\w+)$/),ext=m?m[1].toLowerCase():'jpg';out.file('photos/'+pre+' '+code+' Site Photo ('+(i+1)+').'+ext,wz.files[name].async('uint8array'))});
+    out.generateAsync({type:'blob',compression:'STORE'},function(m){msg.textContent='Building the package ... '+Math.round(m.percent)+'%'}).then(function(blob){
+      var nm=pre+' '+code+' Field Report '+($('num').value.trim()||'XX')+' package.zip';
+      return saveBlob(nm,blob).then(function(){rememberRun();msg.style.color='';msg.textContent='Package ready ('+(blob.size/1048576).toFixed(1)+' MB). Drop it into Claude. If it does not start on its own, say: Follow the brief in this zip.'});
+    }).catch(function(){msg.style.color='var(--warn)';msg.textContent='Could not build or save the package.'}).then(function(){$('pack').disabled=false});
+  };
   $('copy').onclick=function(){
     var msg=$('toast');msg.style.color='';
     var miss=[];if(!job())miss.push('a project');if(!precName)miss.push('the precedent file');
     if(miss.length){msg.style.color='var(--warn)';msg.textContent='Choose '+miss.join(' and ')+' first.';return}
     var t=brief();
-    function remember(){var j=job(),n=parseInt($('num').value,10);if(j){if(n>0)j.last=n;if(people.length)j.lastAtt=people.slice();saveJobs()}}
+    function remember(){remember0()}
+    function remember0(){rememberRun()}
     function done(){remember();msg.textContent='Copied. Paste it into the chat and attach the zip and the precedent file.'}
     function fallback(){remember();var r=document.createRange();r.selectNodeContents($('out'));var s=getSelection();s.removeAllRanges();s.addRange(r);msg.textContent='Selected. Press Ctrl/Cmd+C to copy.'}
     try{navigator.clipboard.writeText(t).then(done,fallback)}catch(e){fallback()}
   };
   $('clear').onclick=function(){
-    ['num','weather','notes','by','date'].forEach(function(f){$(f).value=''});precName='';showPrec();people=[];photoCount=0;numAuto=true;
+    ['num','weather','notes','by','date'].forEach(function(f){$(f).value=''});$('by').value=DEFAULT_BY;precName='';precFile=null;showPrec();people=[];photoCount=0;numAuto=true;
     wz=null;wn=[];wnotes=[];$('walk').hidden=true;$('zipstatus').className='status';$('zipstatus').textContent='No zip loaded.';
     $('job').value='';$('newjob').hidden=true;suggestNum();drawPeople();changed();
   };
 
   loadJobs();renderJobs();load();renderJobs();if(!job())$('job').value=($('job').value==='__new__'?'':$('job').value);
-  if(!$('rules').value)$('rules').value=DEFAULT_RULES;showPrec();
+  if(!$('rules').value)$('rules').value=DEFAULT_RULES;if(!$('firm').value.trim())$('firm').value='UNION';if(!$('by').value&&DEFAULT_BY)$('by').value=DEFAULT_BY;showPrec();
   suggestNum();drawPeople();render();
 })();
 </script>

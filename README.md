@@ -13,4 +13,6 @@ The page starts blank. Pick **+ Add new project** in the Project dropdown and en
 
 The **Precedent file** is required: choose the previous report Claude should copy, and attach the same file in the chat.
 
-Open **Settings** to edit the standing rules that are sent with every prompt.
+Drop the photo zip and the precedent file in, add your notes (type or dictate), and press **Prepare package (zip)**. You get one zip with the brief, the precedent file and the renamed photos. Drop it into Claude and answer its follow-up questions. Claude lists anything it derived only from the photos and asks which items to write into the report.
+
+Open **Settings** to set the firm name (default UNION) and edit the standing rules sent with every prompt.
